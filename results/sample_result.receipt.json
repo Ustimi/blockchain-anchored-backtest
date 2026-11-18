@@ -1,0 +1,11 @@
+{
+  "result_file": "sample_result.json",
+  "hash": "0xd4aee0557cdd17a5037c6a884fb87f6f193f11bb3c417e9f602de920938966d0",
+  "metadata": "ma_crossover BTCUSDT-1h 2026-11-18",
+  "tx_hash": "5d9f2718e56e207cf0c2f43a9b53de9f4ff938de036b6b37f73dc348eded8014",
+  "block_number": 12158831,
+  "gas_used": 460701,
+  "effective_gas_price_wei": 17,
+  "cost_eth": 0.0,
+  "status": 1
+}

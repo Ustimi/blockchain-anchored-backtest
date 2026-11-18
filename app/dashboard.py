@@ -1,0 +1,185 @@
+"""Streamlit 面板：回测结果展示 · Sharpe/回撤策略对比 · 一键上链 · 链上验证。
+
+运行（项目根目录）:
+    .venv/Scripts/python -m streamlit run app/dashboard.py
+
+颜色（dataviz 参考调色板）:
+    顺序色（幅值）: #2a78d6 (blue 400)
+    状态色: good #0ca30c / critical #d03b3b，且始终配图标+文字
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))          # 使 scripts.* 可导入
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))  # 使 anchor/verify 内部的平级导入可用
+
+from scripts.canonical import build_result_summary, hash_result, to_bytes32, validate_summary
+from scripts.chain import get_account, get_contract, get_web3
+from scripts.anchor import default_metadata, load_summary, save_receipt, send_anchor
+from scripts.verify import verify_on_chain
+
+SEQUENTIAL = "#2a78d6"  # 顺序色（蓝），幅值统一用它
+GOOD = "#0ca30c"
+CRITICAL = "#d03b3b"
+
+st.set_page_config(page_title="锚定回测面板", page_icon="🔗", layout="wide")
+
+st.title("🔗 Blockchain-Anchored Backtest Dashboard")
+st.caption("MSBD5017 Group 23 · 回测结果 → 规范化哈希 → Sepolia 锚定 → 链上验证")
+
+results_dir = PROJECT_ROOT / "results"
+result_files = sorted(
+    f for f in results_dir.glob("*.json") if not f.name.endswith(".receipt.json")
+)
+if not result_files:
+    st.warning("results/ 目录下还没有结果文件")
+    st.stop()
+
+selected_name = st.sidebar.selectbox("回测结果", [f.name for f in result_files])
+selected_path = results_dir / selected_name
+summary = load_summary(selected_path)
+summary = build_result_summary(**{k: summary[k] for k in (
+    "engine", "strategy", "symbol", "interval",
+    "data_range", "params", "metrics", "trades_hash",
+)})
+hash_hex = hash_result(summary)
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("**链上锚定**")
+st.sidebar.code(f"contract\n{st.session_state.get('caddr', '0x45c615…Cd04')}")
+st.sidebar.markdown(f"**当前哈希**\n`0x{hash_hex[:16]}…`")
+
+# ---------- 1. 当前回测 ----------
+st.header(f"📊 当前回测：{summary['strategy']}")
+st.caption(f"{summary['engine']} · {summary['symbol']} · {summary['interval']} · "
+           f"{summary['data_range']['start']} → {summary['data_range']['end']}")
+
+m = summary["metrics"]
+cols = st.columns(5)
+cols[0].metric("总收益", f"{m['total_return']:+.2%}")
+cols[1].metric("夏普比率", f"{m['sharpe_ratio']:.2f}")
+cols[2].metric("最大回撤", f"{m['max_drawdown']:.2%}")
+cols[3].metric("交易次数", f"{m['n_trades']}")
+cols[4].metric("胜率", f"{m['win_rate']:.1%}")
+
+with st.expander("策略参数"):
+    st.json(summary["params"])
+
+# ---------- 2. 策略对比（老师考核点：Sharpe + 回撤） ----------
+st.header("📈 策略对比：夏普比率与最大回撤")
+
+all_rows = []
+for f in result_files:
+    try:
+        s = load_summary(results_dir / f.name)
+        s = build_result_summary(**{k: s[k] for k in (
+            "engine", "strategy", "symbol", "interval",
+            "data_range", "params", "metrics", "trades_hash",
+        )})
+        rp = results_dir / f.name.replace(".json", ".receipt.json")
+        all_rows.append({
+            "策略": s["strategy"], "标的": s["symbol"], "周期": s["interval"],
+            "总收益": s["metrics"]["total_return"],
+            "夏普比率": s["metrics"]["sharpe_ratio"],
+            "最大回撤": s["metrics"]["max_drawdown"],
+            "交易数": s["metrics"]["n_trades"],
+            "胜率": s["metrics"]["win_rate"],
+            "已锚定": "✅" if rp.exists() else "—",
+        })
+    except Exception as e:
+        st.warning(f"{f.name} 解析失败: {e}")
+
+import pandas as pd
+
+cmp = pd.DataFrame(all_rows).sort_values("夏普比率", ascending=False)
+st.dataframe(
+    cmp.style.format({
+        "总收益": "{:+.2%}", "夏普比率": "{:.2f}",
+        "最大回撤": "{:.2%}", "胜率": "{:.1%}",
+    }),
+    width="stretch", hide_index=True,
+)
+
+# 幅值 → 顺序色，单色阶；回撤为负值，自零线向下，保持诚实
+left, right = st.columns(2)
+with left:
+    st.markdown("**夏普比率（高为佳）**")
+    st.bar_chart(cmp.set_index("策略")[["夏普比率"]], color=SEQUENTIAL, height=260)
+with right:
+    st.markdown("**最大回撤（浅为佳）**")
+    st.bar_chart(cmp.set_index("策略")[["最大回撤"]], color=SEQUENTIAL, height=260)
+
+# ---------- 3. 锚定上链 ----------
+st.header("⛓️ 锚定上链")
+st.caption("最小锚定：无论回测多长，链上只写一个 bytes32 + 一行 metadata")
+
+receipt_path = selected_path.with_suffix(".receipt.json")
+if receipt_path.exists():
+    rec = json.load(open(receipt_path, encoding="utf-8"))
+    st.info(
+        f"该结果已锚定：tx `{rec['tx_hash'][:26]}…` · block {rec['block_number']} · "
+        f"gasUsed **{rec['gas_used']:,}** · "
+        f"[Etherscan](https://sepolia.etherscan.io/tx/0x{rec['tx_hash']})"
+    )
+
+if st.button("锚定上链", type="primary"):
+    try:
+        w3 = get_web3()
+        contract = get_contract(w3)
+        st.session_state["caddr"] = contract.address
+        hash_b32 = to_bytes32(hash_hex)
+        if contract.functions.exists(hash_b32).call():
+            st.info("该哈希已在链上（最小锚定：同一结果只上一次链）")
+        else:
+            account = get_account(w3)
+            with st.spinner("发送交易…"):
+                receipt = send_anchor(w3, contract, account, hash_b32, default_metadata(summary))
+            save_receipt(selected_path, summary, hash_hex, receipt, default_metadata(summary))
+            st.success(
+                f"✅ 锚定成功 · tx `0x{receipt['transactionHash'].hex()}` · "
+                f"block {receipt['blockNumber']} · gasUsed **{receipt['gasUsed']:,}** · "
+                f"[Etherscan](https://sepolia.etherscan.io/tx/0x{receipt['transactionHash'].hex()})"
+            )
+    except Exception as e:
+        st.error(f"❌ 上链失败：{e}")
+
+# ---------- 4. 验证 / 篡改检测 ----------
+st.header("🔍 验证与篡改检测")
+
+col_v, col_t = st.columns(2)
+with col_v:
+    if st.button("链上验证", type="primary"):
+        try:
+            ok = verify_on_chain(summary)
+            if ok:
+                st.success("✅ PASS — 链上存在该哈希，结果未被篡改")
+            else:
+                st.error("❌ FAIL — 链上无此哈希，结果已被篡改")
+        except Exception as e:
+            st.error(f"❌ 验证出错：{e}")
+
+with col_t:
+    tamper = st.checkbox("篡改演示（内存中改一个参数，不影响文件）")
+    if tamper:
+        forged = json.loads(json.dumps(summary))
+        forged["params"]["fast_period"] = forged["params"].get("fast_period", 0) + 1
+        forged_hash = hash_result(forged)
+        try:
+            w3 = get_web3()
+            contract = get_contract(w3)
+            on_chain = contract.functions.exists(to_bytes32(forged_hash)).call()
+        except Exception:
+            on_chain = False
+        if on_chain:
+            st.success("✅ 篡改后的哈希仍在链上（罕见：参数改回历史值）")
+        else:
+            st.error(
+                f"❌ 篡改后哈希 `0x{forged_hash[:16]}…` 链上查无 — 检测到篡改\n\n"
+                f"原哈希 `0x{hash_hex[:16]}…` 仍有效，两者不一致即证明文件被改过"
+            )
