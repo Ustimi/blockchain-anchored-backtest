@@ -28,6 +28,9 @@ Argo 策略(Go → WASM) → Argo 回测引擎(cmd/backtest)
 ## 目录结构
 
 ```
+├── smart-contracts/        
+│   ├── contracts/Anchor.sol  # Solidity 合约源码
+│   └── test/Anchor.ts        # 合约单元测试
 ├── contracts/abi.json        # B 的合约 ABI (anchor / anchoredAt / exists / metadataOf)
 ├── scripts/
 │   ├── canonical.py          # 规范化 + 哈希（回测侧与验证侧共用的唯一规则）
