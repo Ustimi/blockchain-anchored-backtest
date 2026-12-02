@@ -1,0 +1,33 @@
+{
+  "data_range": {
+    "end": "2026-11-03",
+    "start": "2026-11-01"
+  },
+  "engine": "argo-trading",
+  "interval": "1m",
+  "metrics": {
+    "max_drawdown": -0.000535,
+    "n_trades": 171,
+    "sharpe_ratio": 0.0,
+    "total_return": -5.5e-05,
+    "win_rate": 0.409639
+  },
+  "params": {
+    "initial_capital": 1000000,
+    "lookback": 60,
+    "quantity": 1.0,
+    "rebalance": 30,
+    "top_n": 2,
+    "universe": [
+      "BTCUSDT",
+      "ETHUSDT",
+      "SOLUSDT",
+      "BNBUSDT",
+      "ADAUSDT"
+    ]
+  },
+  "schema_version": "1.0",
+  "strategy": "momentum",
+  "symbol": "universe",
+  "trades_hash": "0x5049cee2cda4802a2759a5229dee8526161f0a184f63276dd8af2ae2755f2dc9"
+}
