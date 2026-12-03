@@ -6,7 +6,7 @@
   "engine": "argo-trading",
   "interval": "1m",
   "metrics": {
-    "max_drawdown": -0.000184,
+    "max_drawdown": -0.001666,
     "n_trades": 200,
     "sharpe_ratio": 0.0,
     "total_return": -0.000926,
@@ -21,5 +21,5 @@
   "schema_version": "1.0",
   "strategy": "ma_crossover",
   "symbol": "BTCUSDT",
-  "trades_hash": "0x4715be7fc243928032110d656d489fa1190533beb38d7f83da9e0f8187ed83eb"
+  "trades_hash": "0xe9e09516a38aff960b843febf0710a999ea1e1298533eea73470ee4f2c0ce400"
 }
