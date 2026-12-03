@@ -1,11 +1,11 @@
 {
   "result_file": "momentum.json",
-  "hash": "0xeb2acb7f1e213331bcfe2ee40d688a13351447058de57c0c045e660de4521a06",
-  "metadata": "momentum universe-1m 2026-12-02",
-  "tx_hash": "a2a35404fba6352c6c1e1f967eab2da75fea55c4841b1b182b861f0af4e44d28",
-  "block_number": 12255096,
+  "hash": "0xd0c84613e2c6a67938f99cbdf4a59516d3b5dc9a15ccb4cd1435dd1ce6c9b57a",
+  "metadata": "momentum universe-1m 2026-12-03",
+  "tx_hash": "4f88ed83ae96714d27e9f3a7e794b546ec3ca0426514c2ca17051a9b2b93a710",
+  "block_number": 12262517,
   "gas_used": 240051,
-  "effective_gas_price_wei": 10,
-  "cost_wei": 2400510,
+  "effective_gas_price_wei": 19,
+  "cost_wei": 4560969,
   "status": 1
 }

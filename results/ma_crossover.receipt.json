@@ -1,11 +1,11 @@
 {
   "result_file": "ma_crossover.json",
-  "hash": "0xda4b40165cef3b35ea543bfdbd4affe4bc12992b37073e253614761319defe5d",
-  "metadata": "ma_crossover BTCUSDT-1m 2026-12-02",
-  "tx_hash": "480f114c295dd5711a97a6000760c91d049d2b7e34e955ccffa4289359f76591",
-  "block_number": 12255095,
+  "hash": "0xba32b9e2128a7be1d9094cd965c4639dba4a328ad3be434f7bcb5410dcbf4138",
+  "metadata": "ma_crossover BTCUSDT-1m 2026-12-03",
+  "tx_hash": "77a4cb85bd1a3787856e901267c51d04c7bc2198bb32d9d9c1c96c86a7859d6f",
+  "block_number": 12262516,
   "gas_used": 460701,
-  "effective_gas_price_wei": 10,
-  "cost_wei": 4607010,
+  "effective_gas_price_wei": 18,
+  "cost_wei": 8292618,
   "status": 1
 }
