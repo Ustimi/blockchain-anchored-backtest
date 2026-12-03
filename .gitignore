@@ -1,3 +1,12 @@
+# 本地辅助文件（不入库）
+commit_msg.txt
+
+# 演示/临时产物（不入库）
+presentation/
+docs/argo-quickstart.md
+results/momentum_demo.json
+results/momentum_demo.receipt.json
+
 # Python
 .venv/
 __pycache__/

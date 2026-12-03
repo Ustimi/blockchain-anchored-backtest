@@ -1,0 +1,11 @@
+{
+  "result_file": "momentum.json",
+  "hash": "0xeb2acb7f1e213331bcfe2ee40d688a13351447058de57c0c045e660de4521a06",
+  "metadata": "momentum universe-1m 2026-12-02",
+  "tx_hash": "a2a35404fba6352c6c1e1f967eab2da75fea55c4841b1b182b861f0af4e44d28",
+  "block_number": 12255096,
+  "gas_used": 240051,
+  "effective_gas_price_wei": 10,
+  "cost_wei": 2400510,
+  "status": 1
+}
