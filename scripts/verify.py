@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from canonical import build_result_summary, hash_result, to_bytes32, validate_summary
-from chain import get_contract, get_web3
+# 注意：chain/web3 只在链上验证时按需导入，--offline 不依赖 web3（答辩/离线演示零依赖）
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -35,6 +35,7 @@ def load_summary(path: Path) -> dict:
 
 def verify_on_chain(summary: dict) -> bool:
     """重算哈希 → 合约 exists(hash) 核对。"""
+    from chain import get_contract, get_web3  # 延迟导入：离线验证无需 web3
     hash_b32 = to_bytes32(hash_result(summary))
     w3 = get_web3()
     contract = get_contract(w3)
