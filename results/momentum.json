@@ -6,10 +6,10 @@
   "engine": "argo-trading",
   "interval": "1m",
   "metrics": {
-    "max_drawdown": -0.000535,
+    "max_drawdown": -0.000981,
     "n_trades": 171,
     "sharpe_ratio": 0.0,
-    "total_return": -5.5e-05,
+    "total_return": -0.000273,
     "win_rate": 0.409639
   },
   "params": {
@@ -29,5 +29,5 @@
   "schema_version": "1.0",
   "strategy": "momentum",
   "symbol": "universe",
-  "trades_hash": "0x5049cee2cda4802a2759a5229dee8526161f0a184f63276dd8af2ae2755f2dc9"
+  "trades_hash": "0x30b96fb1c41f1d06f597c898efa17c5bc71cfa0a6c5a6d817ea7c4367a0f6282"
 }
