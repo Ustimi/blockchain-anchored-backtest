@@ -55,10 +55,21 @@ st.sidebar.markdown("**链上锚定**")
 st.sidebar.code(f"contract\n{st.session_state.get('caddr', '0x45c615…Cd04')}")
 st.sidebar.markdown(f"**当前哈希**\n`0x{hash_hex[:16]}…`")
 
-tab1, tab2 = st.tabs(["📊 回测与锚定", "🛡️ 信任边界"])
+tab1, tab2, tab3 = st.tabs(["📊 回测与锚定", "🛡️ 信任边界", "🌳 锚定粒度 (E3)"])
 
 # ============ Tab 1: 回测与锚定 ============
 with tab1:
+    # ---------- 0. 回测陷阱提示（D1，老师反馈 #4）----------
+    with st.expander("⚠️ 回测陷阱提示 — 请先看这里再解读下方指标"):
+        st.markdown(
+            "> 锚定只证明\"结果未被篡改\"，**不证明回测本身算得对**。以下弱点已如实披露：\n\n"
+            "- **已修复**：`max_drawdown` 语义错位（原为单笔最大亏损，现按净值曲线算组合回撤）；"
+            "`trades_hash` 不可复现（已做确定性投影）；动量 `total_return` 本金高估（5 个 symbol 求和 → 真实单账户）。\n"
+            "- **待补 / 需注意**：**过拟合** — fast=5/slow=20、lookback=60/topN=2 为默认值，未做参数敏感性分析，"
+            "请勿视为稳健最优参数；**选择偏差** — universe 为 5 个头部币，非随机采样，结果不代表全市场。\n"
+            "- 完整清单见 `pitfalls.md`。"
+        )
+
     # ---------- 1. 当前回测 ----------
     st.header(f"📊 当前回测：{summary['strategy']}")
     st.caption(f"{summary['engine']} · {summary['symbol']} · {summary['interval']} · "
@@ -222,3 +233,59 @@ with tab2:
         "- **未来接入路径**：摘要 schema 不变，`trades_hash` 的生成方式替换为\"zkVM 执行回测 → 输出承诺\"，"
         "链上仍只存一个 bytes32——**ZK 不改变最小锚定架构，只升级哈希背后的证据强度**。"
     )
+
+# ============ Tab 3: 锚定粒度 (E3，老师反馈 #1) ============
+with tab3:
+    st.header("🌳 锚定粒度设计空间：单哈希 / 逐笔 / Merkle 根")
+    st.markdown(
+        "> 老师反馈 #1：在单次回测级（低 gas）与批量/逐笔级（高审计粒度）之间做粒度选择，"
+        "用 Merkle 树让链上只存 root。"
+    )
+
+    # 三点对比表（gas 为本项目真实回执 460,701 的实测/推算，见 docs/gap-analysis.md）
+    gp_rows = [
+        ("整份单哈希", "≈460,701（常数）", "只有整份对/错", "1 slot", "原 anchor.py"),
+        ("逐笔上链", "≈92,140,200（×200 笔）", "逐笔可定位", "N slot", "线性放大，不可行"),
+        ("Merkle 根", "≈460,701（常数）", "逐笔可定位（proof）", "1 slot（根）", "✅ 最优解"),
+    ]
+    st.dataframe(
+        pd.DataFrame(gp_rows, columns=["方案", "链上 gas", "审计粒度", "链上存储", "说明"]),
+        width="stretch", hide_index=True,
+    )
+    st.caption("gas 基准来自本仓库真实回执（ma_crossover: 460,701）；逐笔 = 单笔 × 200 笔。")
+
+    st.subheader("单调性结论")
+    st.markdown(
+        "> **Merkle 根以\"单哈希的常数 gas\"获得\"逐笔的审计粒度\"，支配性地优于另外两种方案——"
+        "锚定成本与回测规模解耦。**"
+    )
+
+    st.subheader("现场演示：给当前结果的 Merkle proof")
+    st.caption("用现有结果摘要作叶子建树，展示只上链 root + 单条 proof 离线验证。代码见 scripts/merkle.py、scripts/granular.py。")
+    if st.button("生成 2 份结果的 Merkle 根与 proof"):
+        try:
+            sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+            from merkle import build_tree, generate_proof, verify_proof, root_to_hex
+            from canonical import hash_result, build_result_summary as _brs
+            # 取前两个结果作叶子
+            picks = []
+            for f in sorted(results_dir.glob("*.json")):
+                if f.name.endswith(".receipt.json"):
+                    continue
+                s = json.load(open(f, encoding="utf-8"))
+                s = _brs(**{k: s[k] for k in (
+                    "engine", "strategy", "symbol", "interval",
+                    "data_range", "params", "metrics", "trades_hash")})
+                picks.append((f.name, s))
+                if len(picks) == 2:
+                    break
+            leaves = [bytes.fromhex(hash_result(s)) for _, s in picks]
+            root, _ = build_tree(leaves, encoder=lambda b: b)
+            st.code(f"root (只上链这个 bytes32): {root_to_hex(root)}")
+            for i, (name, _) in enumerate(picks):
+                pr = generate_proof(leaves, i, encoder=lambda b: b)
+                ok = verify_proof(leaves[i], root, pr, encoder=lambda b: b)
+                st.markdown(f"- `{name}` proof（{len(pr)} 步）: {'✅ PASS' if ok else '❌ FAIL'}")
+        except Exception as e:
+            st.error(f"演示出错: {e}")
+
