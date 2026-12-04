@@ -2,14 +2,21 @@
 """从 Argo 回测结果目录生成「回测结果摘要 JSON」（v1.0 schema，A↔C 接口）——修复版。
 
 用法（在项目根目录）:
-    python 回测/ingest.py
+    python scripts/ingest.py                          # 原流程：两个策略 → results/*.json（不变）
+    python scripts/ingest.py --grid --strategy ma_crossover   # 过拟合网格：结果写进 results/grid/，不覆盖主结果
+    python scripts/ingest.py --strategy momentum      # 只跑指定策略
+
+--grid 模式说明（D1「过拟合」证据采集）:
+  每次先用 backtest.exe 以某组参数跑一次回测，再跑本脚本 --grid。
+  本脚本会读取最新一次回测的参数，拼成文件名（如 ma_crossover_f5_s20.json），
+  写进 results/grid/，从而保证多组参数各自一个文件、互不覆盖、也不碰主结果。
 
 流程:
   1. 读 Argo 跑出来的 stats.yaml + trades.parquet + 行情 parquet
   2. derive.py 重建净值曲线，算真·组合最大回撤与最终净值
   3. derive.py 对成交做确定性投影，得到可复现的 trades_hash
   4. 按 v1.0 schema 构造摘要，调 canonical.py 生成规范对象并哈希
-  5. 写出 results/<strategy>.json + <strategy>_equity.csv，打印哈希
+  5. 写出摘要 JSON（+ 净值曲线 CSV，仅非 grid 模式），打印哈希
 
 与旧版的三处关键修复（对应 D1 注意事项表，详见 derive.py 顶注）:
   1. trades_hash  —— 旧版哈希整份 parquet（含 UUID），不可复现 → 改为确定性投影哈希。
@@ -19,6 +26,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import glob
 import json
@@ -28,7 +36,7 @@ import sys
 import pyarrow.parquet as pq
 import yaml
 
-HERE = os.path.dirname(os.path.abspath(__file__))  # .../proj/回测
+HERE = os.path.dirname(os.path.abspath(__file__))  # .../proj/scripts
 PROJECT_ROOT = os.path.dirname(HERE)               # .../proj
 sys.path.insert(0, HERE)
 
@@ -42,6 +50,7 @@ DATA_RANGE = {"start": "2026-11-01", "end": "2026-11-03"}
 ARGO_RESULTS = os.path.join(PROJECT_ROOT, "argo", "results")
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 OUT_DIR = os.path.join(PROJECT_ROOT, "results")
+GRID_DIR = os.path.join(OUT_DIR, "grid")
 
 
 def _latest(*patterns):
@@ -76,7 +85,16 @@ def _write_equity_curve(curve, out_path):
         w.writerows(curve)
 
 
-def ingest_ma_crossover():
+def _grid_filename(strategy, params):
+    """根据策略参数拼出 grid 文件名（每组合一个文件，避免覆盖）。"""
+    if strategy == "ma_crossover":
+        return f"ma_crossover_f{params['fast_period']}_s{params['slow_period']}.json"
+    if strategy == "momentum":
+        return f"momentum_lb{params['lookback']}_top{params['top_n']}_rb{params['rebalance']}.json"
+    return f"{strategy}.json"
+
+
+def ingest_ma_crossover(grid=False):
     stats_path = _latest(os.path.join(ARGO_RESULTS, "*", "ma_crossover", "*", "stats.yaml"))
     trades_path = _latest(os.path.join(ARGO_RESULTS, "*", "ma_crossover", "*", "state.db", "trades.parquet"))
     data_path = glob.glob(os.path.join(DATA_DIR, "BTCUSDT_*.parquet"))[0]
@@ -109,12 +127,17 @@ def ingest_ma_crossover():
         params=params, metrics=metrics,
         trades_hash=derive.trades_fingerprint(trades),
     )
-    h = _write_summary(summary, os.path.join(OUT_DIR, "ma_crossover.json"))
-    _write_equity_curve(eq["curve"], os.path.join(OUT_DIR, "ma_crossover_equity.csv"))
+
+    if grid:
+        # 网格模式：写进 results/grid/，文件名带参数；不写净值曲线 CSV（热力图只需 metrics）
+        h = _write_summary(summary, os.path.join(GRID_DIR, _grid_filename("ma_crossover", params)))
+    else:
+        h = _write_summary(summary, os.path.join(OUT_DIR, "ma_crossover.json"))
+        _write_equity_curve(eq["curve"], os.path.join(OUT_DIR, "ma_crossover_equity.csv"))
     return h, summary, eq
 
 
-def ingest_momentum():
+def ingest_momentum(grid=False):
     stats_path = _latest(os.path.join(ARGO_RESULTS, "*", "momentum", "*", "stats.yaml"))
     trades_path = _latest(os.path.join(ARGO_RESULTS, "*", "momentum", "*", "state.db", "trades.parquet"))
     data_path = os.path.join(DATA_DIR, "universe.parquet")
@@ -154,18 +177,42 @@ def ingest_momentum():
         params=params, metrics=metrics,
         trades_hash=derive.trades_fingerprint(trades),
     )
-    h = _write_summary(summary, os.path.join(OUT_DIR, "momentum.json"))
-    _write_equity_curve(eq["curve"], os.path.join(OUT_DIR, "momentum_equity.csv"))
+
+    if grid:
+        h = _write_summary(summary, os.path.join(GRID_DIR, _grid_filename("momentum", params)))
+    else:
+        h = _write_summary(summary, os.path.join(OUT_DIR, "momentum.json"))
+        _write_equity_curve(eq["curve"], os.path.join(OUT_DIR, "momentum_equity.csv"))
     return h, summary, eq
 
 
-if __name__ == "__main__":
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for fn, name in ((ingest_ma_crossover, "ma_crossover"), (ingest_momentum, "momentum")):
-        h, summary, eq = fn()
+def main():
+    parser = argparse.ArgumentParser(description="从 Argo 回测结果生成摘要 JSON（v1.0 schema）")
+    parser.add_argument("--grid", action="store_true",
+                        help="grid 模式：结果写进 results/grid/，文件名带参数，不覆盖主结果")
+    parser.add_argument("--strategy", choices=["ma_crossover", "momentum"], default=None,
+                        help="只跑指定策略（grid 模式建议指定）")
+    args = parser.parse_args()
+
+    strategies = {
+        "ma_crossover": ingest_ma_crossover,
+        "momentum": ingest_momentum,
+    }
+    names = [args.strategy] if args.strategy else list(strategies)
+
+    os.makedirs(GRID_DIR if args.grid else OUT_DIR, exist_ok=True)
+
+    for name in names:
+        h, summary, eq = strategies[name](grid=args.grid)
         m = summary["metrics"]
-        print(f"[{name}] 已生成 results/{name}.json")
+        out = _grid_filename(name, summary["params"]) if args.grid else f"{name}.json"
+        loc = f"results/grid/{out}" if args.grid else f"results/{out}"
+        print(f"[{name}] 已生成 {loc}")
         print(f"   哈希     : {h}")
         print(f"   总收益   : {m['total_return']:.6f}   最大回撤: {m['max_drawdown']:.6f}")
         print(f"   成交/胜率: {m['n_trades']} / {m['win_rate']:.6f}   最终净值: {eq['final']:.2f}")
         print()
+
+
+if __name__ == "__main__":
+    main()
