@@ -96,17 +96,18 @@ Streamlit 面板（指标、Sharpe/回撤对比、一键上链、验证状态、
 .venv/Scripts/python -m streamlit run app/dashboard.py
 ```
 
-## 回测结果摘要 Schema（A ↔ C 接口，已冻结 v1.0）
+## 回测结果摘要 Schema（A ↔ C 接口，已冻结）
 
-字段见 `results/sample_result.json`（占位数据，A 用真实 Argo 结果替换）：
+**规范全文**：`docs/schema-v1.0.md`（E5 的独立规范，任何实现照此可复现同一哈希）。
+真实结果示例：`results/ma_crossover.json`、`results/momentum.json`（`results/sample_result.json` 为早期占位模板，面板与 gas 统计均已排除）。
 
 - `engine` / `strategy` / `symbol` / `interval` — 回测标识
 - `data_range` — 数据起止（确定性，来自数据文件本身）
 - `params` — 策略参数（**篡改演示就是改这里**）
-- `metrics` — 总收益、夏普比率、最大回撤、交易数、胜率（round 到 6 位小数）
-- `trades_hash` — 原始成交明细文件的 SHA-256，把完整明细绑定进摘要，链上存储不变
+- `metrics` — 总收益、夏普比率、最大回撤（净值曲线 peak-to-trough）、交易数、胜率（round 到 6 位小数）
+- `trades_hash` — 成交明细**确定性投影**的 SHA-256（v1.1：剔除 UUID/时间戳，字段白名单 + 行序 + 舍入见规范），跨重跑可复现；投影同时作为 E3 Merkle 叶子
 
-规则：只对上述白名单字段做哈希；序列化 `sort_keys` + 无空格；禁止时间戳/随机字段；
+规则：只对白名单字段做哈希；序列化 `sort_keys` + 无空格；禁止时间戳/随机字段；
 指标必须有限且 round 到 6 位小数（NaN/Inf 会被拒绝）。
 
 ## Gas 测量
@@ -120,6 +121,17 @@ Streamlit 面板（指标、Sharpe/回撤对比、一键上链、验证状态、
   python scripts/gas_compare.py                      # 终端打印
   python scripts/gas_compare.py -o docs/gas-table.md # 存成 Markdown 贴进报告
   ```
+
+## 实验证据（E1–E5 + D1）
+
+| 实验 | 研究点 | 证据（全部真实链上/可复现） |
+|---|---|---|
+| **E1 篡改检测** | 可信度 | 样本包 `results/samples/`：original + 4 个篡改变体 + 2 个良性噪声。**4/4 篡改 FAIL、2/2 良性 PASS**；验证全程不读私钥（公开可验证）。复跑：`python scripts/verify.py results/samples/ma_crossover/<样本>.json` |
+| **E2 复现正反例** | 可复现性 | v1 哈希含 UUID/时间戳不可复现 → v1.1 确定性投影修复（`scripts/derive.py`）；v2 已锚定（`ba32b9e2…` @12262516 / `d0c84613…` @12262517），v1 锚定（`da4b4016…` / `eb2acb7f…`）保留为版本历史 |
+| **E3 锚定粒度** | 最小锚定 (子问题 a) | 三点对比表 `docs/gas-table.md`（真实回执生成）；**batch Merkle 根已上链**：root `0xf8625049…` @ block 12267902，gas 239,931，2 条 proof 离线复验 PASS（`results/merkle_batch_bundle.json`） |
+| **E4 威胁模型** | 边界 (子问题 b) | `docs/threat-model.md`：10 行威胁表（能防/不能防/部分）+ ZK 未来工作分析；面板"信任边界"tab 同步展示 |
+| **E5 独立复现** | 标准化 | `scripts/reference_impl.py` 照规范独立实现，与 `canonical.py` 哈希完全一致（两文件各一哈希，比对记录见脚本输出） |
+| **D1 注意事项** | 可信度方法论 | `pitfalls.md`：回撤语义错位 / UUID 非确定性（已修复）；过拟合与选择偏差（如实标注） |
 
 ## 合约接口（B 部署于 Sepolia）
 

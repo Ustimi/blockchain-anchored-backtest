@@ -34,8 +34,23 @@ st.title("🔗 Blockchain-Anchored Backtest Dashboard")
 st.caption("MSBD5017 Group 23 · 回测结果 → 规范化哈希 → Sepolia 锚定 → 链上验证")
 
 results_dir = PROJECT_ROOT / "results"
+# 只收录能通过 schema 校验的结果摘要：占位假数据、回执、Merkle bundle 等一律排除
+_PLACEHOLDERS = {"sample_result.json", "momentum_demo.json"}
+
+
+def _is_valid_result(f: Path) -> bool:
+    if f.name in _PLACEHOLDERS:
+        return False
+    try:
+        validate_summary(json.load(open(f, encoding="utf-8")))
+        return True
+    except Exception:
+        return False
+
+
 result_files = sorted(
-    f for f in results_dir.glob("*.json") if not f.name.endswith(".receipt.json")
+    f for f in results_dir.glob("*.json")
+    if not f.name.endswith(".receipt.json") and _is_valid_result(f)
 )
 if not result_files:
     st.warning("results/ 目录下还没有结果文件")
