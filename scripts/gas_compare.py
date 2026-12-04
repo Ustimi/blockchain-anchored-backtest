@@ -26,11 +26,16 @@ import json
 import sys
 from pathlib import Path
 
+try:  # Windows GBK 控制台兼容（log₂ 等下标字符）
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = PROJECT_ROOT / "results"
 
-# 排除 sample_result（占位假数据）与 samples/（篡改样本包）
-EXCLUDE = {"sample_result.json"}
+# 排除占位假数据（sample_result / momentum_demo）与 samples/（篡改样本包）
+EXCLUDE = {"sample_result.json", "momentum_demo.json"}
 
 
 def _load(p: Path) -> dict:

@@ -119,7 +119,8 @@ def _maybe_anchor(bundle, anchor):
         from anchor import send_anchor, save_receipt, estimate_gas
         b32 = hex_to_root(bundle["root"])
         metadata = f"merkle-{bundle['mode']} {bundle['leaf_count']} leaves"
-        w3, c = get_web3(), get_contract(w3)
+        w3 = get_web3()
+        c = get_contract(w3)
         if anchor == "dry-run":
             acct = get_account(w3)
             print(f"[dry-run] estimated gas: {estimate_gas(c, acct, b32, metadata)}")

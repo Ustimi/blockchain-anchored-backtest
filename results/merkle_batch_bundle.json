@@ -1,0 +1,83 @@
+{
+  "mode": "batch",
+  "leaf_count": 2,
+  "root": "0xf86250492289dcbef2e95209e01d6931b49af626df4ec678ec6c1008feb69c68",
+  "records": [
+    {
+      "schema_version": "1.0",
+      "engine": "argo-trading",
+      "strategy": "ma_crossover",
+      "symbol": "BTCUSDT",
+      "interval": "1m",
+      "data_range": {
+        "start": "2026-11-01",
+        "end": "2026-11-03"
+      },
+      "params": {
+        "fast_period": 5,
+        "initial_capital": 1000000,
+        "quantity": 1.0,
+        "slow_period": 20
+      },
+      "metrics": {
+        "max_drawdown": -0.001666,
+        "n_trades": 200,
+        "sharpe_ratio": 0.0,
+        "total_return": -0.000926,
+        "win_rate": 0.33
+      },
+      "trades_hash": "0xe9e09516a38aff960b843febf0710a999ea1e1298533eea73470ee4f2c0ce400"
+    },
+    {
+      "schema_version": "1.0",
+      "engine": "argo-trading",
+      "strategy": "momentum",
+      "symbol": "universe",
+      "interval": "1m",
+      "data_range": {
+        "start": "2026-11-01",
+        "end": "2026-11-03"
+      },
+      "params": {
+        "initial_capital": 1000000,
+        "lookback": 60,
+        "quantity": 1.0,
+        "rebalance": 30,
+        "top_n": 2,
+        "universe": [
+          "BTCUSDT",
+          "ETHUSDT",
+          "SOLUSDT",
+          "BNBUSDT",
+          "ADAUSDT"
+        ]
+      },
+      "metrics": {
+        "max_drawdown": -0.000981,
+        "n_trades": 171,
+        "sharpe_ratio": 0.0,
+        "total_return": -0.000273,
+        "win_rate": 0.409639
+      },
+      "trades_hash": "0x30b96fb1c41f1d06f597c898efa17c5bc71cfa0a6c5a6d817ea7c4367a0f6282"
+    }
+  ],
+  "proofs": [
+    [
+      {
+        "hash": "6893adab6df63f005aa3ac7a954a8dda00977cd83d3e2842652a009850f809ed",
+        "is_left": false
+      }
+    ],
+    [
+      {
+        "hash": "2865145031ea2c4d550c512c213fd3455af883eb12938802750a85c8b83b2bd2",
+        "is_left": true
+      }
+    ]
+  ],
+  "strategies": [
+    "ma_crossover",
+    "momentum"
+  ]
+}
