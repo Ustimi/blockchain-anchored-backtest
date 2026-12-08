@@ -31,7 +31,7 @@ CRITICAL = "#d03b3b"
 st.set_page_config(page_title="锚定回测面板", page_icon="🔗", layout="wide")
 
 st.title("🔗 Blockchain-Anchored Backtest Dashboard")
-st.caption("MSBD5017 Group 23 · 回测结果 → 规范化哈希 → Sepolia 锚定 → 链上验证")
+st.caption("MSBD5017 Group 22 · 回测结果 → 规范化哈希 → Sepolia 锚定 → 链上验证")
 
 results_dir = PROJECT_ROOT / "results"
 # 只收录能通过 schema 校验的结果摘要：占位假数据、回执、Merkle bundle 等一律排除
@@ -272,11 +272,9 @@ with tab3:
             sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
             from merkle import build_tree, generate_proof, verify_proof, root_to_hex
             from canonical import hash_result, build_result_summary as _brs
-            # 取前两个结果作叶子
+            # 取前两个「通过 schema 校验」的结果作叶子（result_files 已过滤占位/bundle）
             picks = []
-            for f in sorted(results_dir.glob("*.json")):
-                if f.name.endswith(".receipt.json"):
-                    continue
+            for f in result_files:
                 s = json.load(open(f, encoding="utf-8"))
                 s = _brs(**{k: s[k] for k in (
                     "engine", "strategy", "symbol", "interval",
