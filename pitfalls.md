@@ -1,46 +1,53 @@
-# D1 · 回测注意事项表（可信度的方法论）
+# D1 · Backtest Pitfalls Remarks (Methodology of Credibility)
 
-> 锚定只证明"结果未被篡改"，不证明"回测本身可信"。
-> 这份表如实披露回测自身的方法论局限，每条给出「识别 → 处理 / 如实标注」。
-> 这是"可信度"最深的一层：**诚实**。
+> On-chain anchoring only proves "the result was not tampered with" — it does **not** prove "the backtest itself is credible".
+> This table honestly discloses the methodological limitations of our own backtest, with an "identified → handled / disclosed" note for each.
+> This is the deepest layer of credibility: **honesty**.
 
 ---
 
-## 一、已识别并修复（本轮完成）
+## 1. Identified & Fixed (this round)
 
-| # | 注意事项 | 问题 | 处理 | 修复前 → 修复后 |
+| # | Pitfall | Problem | Fix | Before → After |
 |---|---|---|---|---|
-| 1 | `max_drawdown` 语义错位 | Argo 的 `trade_result.max_drawdown` 实为"最大单笔亏损"，不是组合回撤 | 从重建的净值曲线算 peak-to-trough 组合最大回撤 | ma: -0.000184 → **-0.001666**（约 9 倍） |
-| 2 | `trades_hash` 不可复现 | `trades.parquet` 含 `order_id`(UUID)，每次重跑都变 | 对成交做确定性投影（剔 UUID，按 `(时间,标的)` 排序）再哈希 | 旧哈希随重跑变 → **新哈希可复现** |
-| 3 | 动量 `total_return` 本金高估 | 5 个 symbol 的 `initial_balance` 各记 1e6，求和=5e6，但实际是单一 1e6 账户 | 从净值曲线末值 / 真实本金(1e6) 计算 | -5.5e-05 → **-0.000273**（约 5 倍） |
+| 1 | `max_drawdown` semantic mismatch | Argo's `trade_result.max_drawdown` is actually "max single-trade loss", not portfolio drawdown | Recompute peak-to-trough portfolio drawdown from a reconstructed equity curve | ma: -0.000184 → **-0.001666** (~9×) |
+| 2 | `trades_hash` not reproducible | `trades.parquet` contains `order_id` (UUID), which changes on every re-run | Hash a deterministic projection (drop UUID, sort by `(time, symbol)`) | hash changed every re-run → **reproducible** |
+| 3 | Momentum `total_return` inflated capital | 5 symbols each record `initial_balance` = 1e6, summing to 5e6, but it is a single 1e6 account | Compute from equity-curve final value / true capital (1e6) | -5.5e-05 → **-0.000273** (~5×) |
 
-> 第 3 条是本轮新发现的额外 bug：旧 `ingest.py` 对 5 个 per-symbol 的 stats 直接求和 `initial_balance`，
-> 把 100 万本金算成了 500 万，导致动量总收益被低估约 5 倍。
-
----
-
-## 二、待补（下一轮）
-
-| # | 注意事项 | 风险 | 计划 |
-|---|---|---|---|
-| 4 | 过拟合（参数拍脑袋） | fast=5/slow=20、lookback=60/topN=2 是默认值，可能被质疑"调出来的" | 参数网格 + 热力图，证明结果不是 cherry-pick |
-| 5 | 选择偏差（universe） | 5 个头部币，非随机采样 | 如实标注"非随机采样"，或补一组不同市值段的币 |
+> #3 is an extra bug found this round: the old `ingest.py` summed `initial_balance` across the 5 per-symbol stats,
+> turning a 1M account into a 5M one and understating the momentum return by ~5×.
 
 ---
 
-## 三、证据文件
+## 2. Honestly Disclosed (this round, no code change)
 
-| 文件 | 作用 |
+| # | Pitfall | Disclosure |
+|---|---|---|
+| 4 | Selection bias (universe) | The universe of BTC/ETH/SOL/BNB/ADA is the 5 largest coins — a **non-random sample**; conclusions do not generalize to long-tail / small-cap assets |
+
+---
+
+## 3. Verified (this round)
+
+| # | Pitfall | Finding |
+|---|---|---|
+| 5 | Over-fitting (ad-hoc parameters) | Ran a 9-combo grid (fast ∈ {3,5,10} × slow ∈ {15,20,30}); total_return spans only ~0.11% with no isolated spike, and the default (5/20) is **not** the best combo → no cherry-picking. See `results/grid_ma_crossover.png`. |
+
+---
+
+## 4. Evidence Files
+
+| File | Purpose |
 |---|---|
-| `scripts/derive.py` | 确定性成交指纹 + 净值曲线重建 + 真回撤（修复逻辑本体） |
-| `scripts/ingest.py` | 修复版摘要生成（调 derive + canonical） |
-| `results/*.json` | 修复后的摘要（正确指标 + 新哈希） |
-| `results/*_equity.csv` | 净值曲线（回撤/总收益的证据，可画图） |
-| `scripts/reference_impl.py` | E5：独立实现重推哈希（证明 schema 是规范） |
-| `results/samples/` | E1：篡改/噪声样本包（供 C 演示） |
+| `scripts/derive.py` | Deterministic trade fingerprint + equity-curve reconstruction + true drawdown (the fix itself) |
+| `scripts/ingest.py` | Fixed summary generation (calls derive + canonical) |
+| `results/*.json` | Fixed summaries (correct metrics + new hashes) |
+| `results/*_equity.csv` | Equity curve (evidence for drawdown / total return, plot-ready) |
+| `scripts/reference_impl.py` | E5: independent reimplementation of the hash (proves the schema is a spec) |
+| `results/samples/` | E1: tamper / noise sample pack (for C's demo) |
 
 ---
 
-## 四、一句话结论
+## 5. One-line Conclusion
 
-**我们不止把回测结果上链，还如实披露了自己方法的 5 处弱点，其中 3 处已修复、2 处如实标注——"诚实"本身就是可信度最硬的部分。**
+**We don't just anchor the backtest result on-chain; we also honestly disclose 5 weaknesses of our own method — 3 fixed, 1 disclosed (selection bias), 1 verified via parameter grid (over-fitting). Honesty is itself the hardest part of credibility.**

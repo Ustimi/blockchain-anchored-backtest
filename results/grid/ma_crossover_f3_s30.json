@@ -1,0 +1,25 @@
+{
+  "data_range": {
+    "end": "2026-11-03",
+    "start": "2026-11-01"
+  },
+  "engine": "argo-trading",
+  "interval": "1m",
+  "metrics": {
+    "max_drawdown": -0.001779,
+    "n_trades": 180,
+    "sharpe_ratio": 0.0,
+    "total_return": -0.000466,
+    "win_rate": 0.288889
+  },
+  "params": {
+    "fast_period": 3,
+    "initial_capital": 1000000,
+    "quantity": 1.0,
+    "slow_period": 30
+  },
+  "schema_version": "1.0",
+  "strategy": "ma_crossover",
+  "symbol": "BTCUSDT",
+  "trades_hash": "0x7101f54f4ce530386891a7903711b7df6248dbc18f40a39a3d6c778c34c157f8"
+}
